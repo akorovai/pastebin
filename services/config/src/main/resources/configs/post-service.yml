@@ -5,3 +5,5 @@ application:
   security:
     jwt:
       secret-key: REMOVED
+  config:
+    hash-generator-url: http://localhost:8030/api/posts
