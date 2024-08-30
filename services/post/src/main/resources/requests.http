@@ -1,12 +1,17 @@
+GET http://localhost:8020/api/posts/pSXm6FGAXJy
+Content-Type: application/json
+Authorization: Bearer REMOVED
+
 ### Create Post
 POST http://localhost:8020/api/posts
 Content-Type: application/json
 Authorization: Bearer REMOVED
 
 {
-  "title": "Sample Post Title",
-  "content": "This is the content of the sample post.",
+  "title": "Title",
+  "content": "Content",
   "language": "en",
-  "expiresAt": "2024-12-31T23:59:59",
+  "expiresAt": "2024-08-31T23:59:59",
   "isPublic": true
 }
+

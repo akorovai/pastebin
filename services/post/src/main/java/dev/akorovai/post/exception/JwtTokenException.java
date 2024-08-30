@@ -1,12 +1,11 @@
 package dev.akorovai.post.exception;
 
+import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 @EqualsAndHashCode(callSuper=false)
-
+@Data
 public class JwtTokenException extends RuntimeException {
-    public JwtTokenException(String message) {
-        super(message);
-    }
+    private final String message;
 
 }
