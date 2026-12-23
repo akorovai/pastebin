@@ -4,9 +4,9 @@ server:
 spring:
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: jdbc:postgresql://localhost:5432/posts
-    username: akorovai
-    password: REMOVED
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/posts
+    username: ${POSTGRES_USER:pastebin}
+    password: ${POSTGRES_PASSWORD}
   jpa:
     hibernate:
       ddl-auto: update
@@ -22,12 +22,10 @@ spring:
     password: ${spring.datasource.password}
     locations: classpath:db/migration
   redis:
-    host: localhost
-    port: 7777
+    host: ${REDIS_HASH_HOST:localhost}
+    port: ${REDIS_HASH_PORT:7777}
   kafka:
-    bootstrap-servers: localhost:9092
-    key-serializer: org.apache.kafka.common.serialization.StringSerializer
-    value-serializer: org.springframework.kafka.support.serializer.StringSerializer
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
 
 kafka:
   topicName: delete-posts-topic
@@ -39,8 +37,5 @@ io:
         bucket-name: pastebin_posts
 
 application:
-  security:
-    jwt:
-      secret-key: REMOVED
   config:
-    post-url: http://localhost:8020/api/posts
+    post-url: ${POST_SERVICE_URL:http://localhost:8020}/api/posts

@@ -37,6 +37,7 @@ public class PostServiceImpl implements PostService {
 				            .language(postRequest.language())
 				            .expiresDate(postRequest.expiresAt())
 				            .isPublic(postRequest.isPublic())
+				            .active(true)
 				            .build();
 
 		Post savedPost = repository.save(post);

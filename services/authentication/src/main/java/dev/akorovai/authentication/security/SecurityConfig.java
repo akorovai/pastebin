@@ -35,6 +35,7 @@ public class SecurityConfig {
 				.authorizeHttpRequests(req ->
 						                       req.requestMatchers(
 										                       "/api/auth/**",
+										                       "/actuator/health/**",
 										                       "/api-docs",
 										                       "/v2/api-docs",
 										                       "/v3/api-docs",

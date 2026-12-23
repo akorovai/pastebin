@@ -37,6 +37,7 @@ public class PostScheduledEvents {
 	}
 
 	@Scheduled(fixedRate = 60000)
+	@Transactional
 	public void cleanupInactivePosts() {
 		try {
 			LocalDateTime oneWeekAgo = LocalDateTime.now().minusWeeks(1);

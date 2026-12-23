@@ -1,185 +1,196 @@
 # Pastebin
 
-## Terms of Reference for Pastebin
+[![CI](https://github.com/akorovai/pastebin/actions/workflows/ci.yml/badge.svg)](https://github.com/akorovai/pastebin/actions/workflows/ci.yml)
 
-## General Description
-Develop a Pastebin system that allows users to create and share blocks of text. The system should provide storage of text blocks in Amazon S3, generation of unique and short URLs to access these blocks, and the ability to deactivate and delete blocks after a specified time.
+A service for sharing text through short links. The author chooses when a post expires. After that the link stops working, and a week later the text is deleted.
 
-### Basic Requirements
+**Stack:** Java 21 · Spring Boot 3.3 · Spring Cloud (Gateway, Config, Eureka, OpenFeign) · PostgreSQL · Redis · Kafka · Amazon S3 · Docker · Kubernetes
 
-### 1. Uploading and storing text blocks
-- [x] A user can create a block of text and upload it to the Amazon S3 system.
-- [x] The system must provide secure storage of text blocks in Amazon S3.
+## Architecture
 
-### 2. URL generation and transmission
-- [x] The system must generate unique and short URLs for each text block.
-- [x] A user can send a link to a text block to another user who will see the same block of text when they click on it.
-- [x] Ability to generate a hash for the URL in advance.
+```mermaid
+flowchart LR
+    client([Client]) --> gateway
 
-### 3. Deactivation and deletion of text blocks
-- [x] User can specify the time after which a text block should be deactivated and removed from the system.
-- [x] The system should automatically deactivate and delete text blocks after the specified time.
+    subgraph services[Services]
+        gateway["Gateway<br/>checks the JWT"]
+        auth["Auth<br/>accounts and tokens"]
+        post["Post<br/>content and ranking"]
+        hash["Hash generator<br/>links and expiry"]
+    end
 
-### 4. Optional Features
-- [x] The system shall support the ability to determine the popularity of posts.
-- [x] The system shall take into account the frequency of posts created by different users.
+    subgraph platform[Platform]
+        config["Config server"]
+        discovery["Eureka"]
+    end
 
-### Technical Details
+    gateway --> auth
+    gateway --> post
+    post -->|OpenFeign| hash
+    hash -->|expired hashes| kafka{{Kafka}}
+    kafka --> post
 
-### 1. Data Storage
-- Using Amazon S3 to store text blocks.
-- Storing metadata about text blocks (creation time, deactivation time, author, etc.) in a database (e.g. PostgreSQL).
+    auth --> pg[(PostgreSQL)]
+    hash --> pg
+    auth --> redis[(Redis)]
+    post --> redis
+    hash --> redis
+    post --> s3[(Amazon S3)]
 
-### 2. URL generation
-- Use of an algorithm to generate unique and short hashes for URLs.
-- Ability to pre-generate hashes for URLs to ensure they are unique and short.
+    services -.-> platform
+```
 
-### 3. Deactivating and deleting text blocks
-- Use a task scheduling mechanism (e.g. cron) to automatically deactivate and delete text boxes after a specified time.
-- Notify the user when a text block is about to be deactivated and deleted.
+| Service | Port | Responsibility | Storage |
+|---|---|---|---|
+| `gateway` | 8222 | The only public entry point. Validates the JWT and passes the user ID on | - |
+| `authentication` | 8010 | Registration, login, JWT issuing | PostgreSQL `users`, Redis |
+| `post` | 8020 | Stores the text, serves posts, ranks them by views | S3, Redis |
+| `hash-generator` | 8030 | Issues unique links, owns post metadata and expiry | PostgreSQL `posts`, Redis |
+| `config` | 8888 | Shared configuration | - |
+| `discovery` | 8761 | Service registry | - |
 
-### 4. Monitoring and statistics
-- Implementation of a system for monitoring the popularity of posts.
-- Collect and analyze data about the frequency of posts created by different users.
+## How it works
 
+### Creating a post
 
-## Technologies used
+```mermaid
+sequenceDiagram
+    actor User
+    participant G as Gateway
+    participant P as Post
+    participant H as Hash generator
+    participant R as Redis
+    participant S as S3
 
-* Java 17
-* Spring: Web, Kafka, Validation
-* Spring Boot: (Web, Security)
-* Spring Cloud: Config, Eureka, OpenFeign
-* Spring Data JPA,
-* Flyway: Core, Database (PostgreSQL)
-* PostgreSQL JDBC Driver
-* ModelMapper, Lombok
+    User->>G: POST /api/posts with a JWT
+    G->>G: Validate the token
+    G->>P: Forward with X-User-Id
+    P->>H: Request a link
+    H->>R: Take a hash from the pool
+    H->>H: Save the metadata in PostgreSQL
+    H-->>P: Hash
+    P->>S: Upload the text as {hash}.txt
+    P->>R: Cache the post until it expires
+    P-->>User: Hash and a 5-minute download URL
+```
 
+Hashes are generated ahead of time and kept in a Redis pool of 100, so creating a post does not wait for one.
 
-## Getting Started
+### Life of a post
 
-1. **Clone the repository:**
+```mermaid
+stateDiagram-v2
+    [*] --> Active: created
+    Active --> Inactive: expiry time reached (checked every second)
+    Inactive --> Deleted: one week later (checked every minute)
+    Deleted --> [*]
 
-    ```bash
-    git clone https://github.com/akorovai/pastebin.git
-    ```
+    note right of Inactive
+        The link no longer works
+    end note
+    note right of Deleted
+        The hash goes through Kafka and
+        the text is removed from S3 and Redis
+    end note
+```
 
-2. **Navigate to the repository directory:**
+## API
 
-    ```bash
-    cd pastebin
-    ```
+All requests go through the gateway. Everything except `/api/auth` needs an `Authorization: Bearer <token>` header.
 
-3. **Start Docker containers:**
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/api/auth/register` | Create an account |
+| `POST` | `/api/auth/login` | Get a token |
+| `POST` | `/api/posts` | Create a post |
+| `GET` | `/api/posts/{hash}` | Read a post |
+| `GET` | `/api/posts/rating` | Up to 100 most viewed posts |
 
-    ```bash
-    docker-compose up -d
-    ```
+Ready-made requests are in [`requests.http`](requests.http).
 
-4. **Navigate to the `services` directory:**
+## Run on Kubernetes
 
-    ```bash
-    cd services
-    ```
+You need Docker, `kubectl` and a local cluster. The example uses [kind](https://kind.sigs.k8s.io/).
 
-5. **Build and run the services in the following order:**
+```bash
+kind create cluster --name pastebin
+scripts/build-images.sh
+for s in config discovery auth hash-generator post gateway; do
+  kind load docker-image "pastebin/$s-service:local" --name pastebin
+done
 
-    - **Navigate to the `config` directory:**
+cp k8s/overlays/local/secrets.env.example k8s/overlays/local/secrets.env   # then fill it in
+kubectl apply -k k8s/overlays/local
+kubectl -n pastebin wait --for=condition=Available deployment --all --timeout=10m
+kubectl -n pastebin port-forward svc/gateway-service 8222:8222
+```
 
-        ```bash
-        cd config
-        mvn clean install
-        mvn spring-boot:run
-        cd ..
-        ```
+The API is now on `http://localhost:8222`. Creating posts needs AWS credentials and an existing S3 bucket; set its name and region in [`configmap.yaml`](k8s/base/configmap.yaml).
 
-    - **Navigate to the `discovery` directory:**
+```mermaid
+flowchart TB
+    ingress[Ingress] --> gw
 
-        ```bash
-        cd discovery
-        mvn clean install
-        mvn spring-boot:run
-        cd ..
-        ```
+    subgraph ns[Namespace: pastebin]
+        gw["gateway-service<br/>1-4 pods, HPA"]
+        post["post-service<br/>1-4 pods, HPA"]
+        auth["auth-service"]
+        hash["hash-generator-service<br/>exactly 1 pod"]
+        config["config-service"]
+        disc["discovery-service"]
+        pg[("postgres<br/>StatefulSet, 1 Gi volume")]
+        redis[("redis-users<br/>redis-hash<br/>redis-posts")]
+        kafka{{"kafka<br/>KRaft, single node"}}
+        cm[/"ConfigMap and Secret"/]
+    end
 
-    - **Navigate to and build/run the remaining services in any order:**
+    gw --> auth & post
+    post --> hash
+    auth & hash --> pg
+    auth & post & hash --> redis
+    hash --> kafka --> post
+    cm -.-> gw & auth & post & hash
+```
 
-        ```bash
-        cd [remaining_service_directory]
-        mvn clean install
-        mvn spring-boot:run
-        cd ..
-        ```
+Memory requested from the cluster, about 3 GiB in total:
 
+```mermaid
+xychart-beta
+    title "Memory requests, MiB"
+    x-axis ["6 Java services", "Kafka", "PostgreSQL", "3 x Redis"]
+    y-axis "MiB" 0 --> 2500
+    bar [2304, 512, 128, 96]
+```
 
-### Installation and Setup
+- Application containers run as a non-root user with a read-only file system and no Linux capabilities.
+- Startup, liveness and readiness probes use Spring Boot Actuator.
+- `hash-generator-service` stays at one replica because its scheduled expiry jobs have no distributed lock.
+- PostgreSQL, Redis and Kafka are single instances meant for a demo cluster. Use managed services in production.
+- The autoscalers need [metrics-server](https://github.com/kubernetes-sigs/metrics-server).
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/akorovai/pastebin.git
-   cd pastebin
-   ```
+## Run locally
 
-2. Start Docker containers:
-   ```bash
-   docker-compose up -d
-   ```
+You need JDK 21, Maven and Docker.
 
-3. Build and run services:
-   ```bash
-   cd services
-   
-   # Config Service
-   cd config
-   mvn clean install
-   mvn spring-boot:run
-   cd ..
-   
-   # Discovery Service
-   cd discovery
-   mvn clean install
-   mvn spring-boot:run
-   cd ..
-   
-   # Build and run remaining services
-   for service in auth gateway hash-generator post; do
-     cd $service
-     mvn clean install
-     mvn spring-boot:run &
-     cd ..
-   done
-   ```
+```bash
+cp .env.example .env          # then fill it in
+docker compose up -d          # PostgreSQL, Redis, Kafka
+set -a; source .env; set +a
 
-## API Endpoints
+(cd services/config && mvn spring-boot:run)      # first, in its own terminal
+(cd services/discovery && mvn spring-boot:run)   # second
+# then authentication, hash-generator, post and gateway in any order
+```
 
-### Auth Service
-- `POST /api/auth/register`: Register a new user
-- `POST /api/auth/login`: Authenticate a user
-
-### Post Service
-- `POST /api/posts`: Create a new post
-- `GET /api/posts/{id}`: Retrieve a post
-- `GET /api/posts/rating`: Get post ratings
-
-### Hash-Generator Service
-- `POST /api/hash-post`: Create a post with a unique hash
-- `GET /api/hash-post/{hash}`: Retrieve a post by hash
-
-## Example
-
-- created `requests.http` file in main folder for example requests
-- 
 ## Configuration
 
-- Active profile: `native` for `config`
-- Config Server: Loads configurations from a native location
-- Eureka Server: Runs on port 8761
-- Database and Kafka configurations are defined in respective service configurations
+Secrets come only from environment variables; nothing secret is stored in the repository.
 
-## Security
+| Variable | Used by | Description |
+|---|---|---|
+| `POSTGRES_PASSWORD` | authentication, hash-generator | Database password |
+| `JWT_SECRET_KEY` | authentication, gateway | Base64 key, for example from `openssl rand -base64 48` |
+| `AWS_ACCESS_KEY`, `AWS_SECRET_KEY` | post | S3 credentials |
+| `AWS_REGION`, `S3_BUCKET_NAME` | post | Bucket location |
 
-- JWT-based authentication
-- Spring Security for endpoint protection
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE.md](LICENSE.md) file for details.
+Hosts and ports have local defaults in [`services/config/src/main/resources/configs`](services/config/src/main/resources/configs).

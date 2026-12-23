@@ -1,0 +1,116 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-users
+spec:
+  selector:
+    app: redis-users
+  ports:
+    - port: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-users
+spec:
+  selector:
+    matchLabels:
+      app: redis-users
+  template:
+    metadata:
+      labels:
+        app: redis-users
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          # A cache only: PostgreSQL and S3 hold the durable data.
+          args: ["--save", "", "--appendonly", "no"]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-hash
+spec:
+  selector:
+    app: redis-hash
+  ports:
+    - port: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-hash
+spec:
+  selector:
+    matchLabels:
+      app: redis-hash
+  template:
+    metadata:
+      labels:
+        app: redis-hash
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          # A cache only: PostgreSQL and S3 hold the durable data.
+          args: ["--save", "", "--appendonly", "no"]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-posts
+spec:
+  selector:
+    app: redis-posts
+  ports:
+    - port: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-posts
+spec:
+  selector:
+    matchLabels:
+      app: redis-posts
+  template:
+    metadata:
+      labels:
+        app: redis-posts
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          # A cache only: PostgreSQL and S3 hold the durable data.
+          args: ["--save", "", "--appendonly", "no"]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {memory: 128Mi}
