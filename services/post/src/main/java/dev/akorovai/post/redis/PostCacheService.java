@@ -10,6 +10,8 @@ import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
@@ -38,7 +40,8 @@ public class PostCacheService {
 				                                            .expiresDate(post.expiresDate())
 				                                            .userId(post.userId())
 				                                                 .isPublic(isPublic)
-				                                            .build());
+				                                            .build(),
+				Duration.between(LocalDateTime.now(), post.expiresDate()));
 	}
 
 	public PostCache getPost(String hash) {
@@ -54,7 +57,7 @@ public class PostCacheService {
 
 	public void deletePost(String hash) {
 		postsRedisTemplate.delete(hash);
-		postsLeaderBoardsRedisTemplate.delete(hash);
+		postsLeaderBoardsRedisTemplate.opsForZSet().remove(LIST_NAME, hash);
 		log.info("Post deleted with hash: {}", hash);
 	}
 

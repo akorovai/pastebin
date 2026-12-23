@@ -103,3 +103,7 @@ fabric.properties
 hs_err_pid*
 replay_pid*
 *.env
+.env
+/data/
+target/
+k8s/overlays/*/secrets.env

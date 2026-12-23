@@ -1,11 +1,14 @@
 server:
   port: 8010
 spring:
+  threads:
+    virtual:
+      enabled: true
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: jdbc:postgresql://localhost:5432/users
-    username: akorovai
-    password: pass
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/users
+    username: ${POSTGRES_USER:pastebin}
+    password: ${POSTGRES_PASSWORD}
   jpa:
     hibernate:
       ddl-auto: update
@@ -24,13 +27,13 @@ spring:
     password: ${spring.datasource.password}
     locations: classpath:db/migration
   redis:
-    host: localhost
-    port: 6666
+    host: ${REDIS_USERS_HOST:localhost}
+    port: ${REDIS_USERS_PORT:6666}
 
 application:
   security:
     jwt:
-      secret-key: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+      secret-key: ${JWT_SECRET_KEY}
       expiration: 86400000 # a day
       refresh-token:
         expiration: 604800000 # 7 days
@@ -38,4 +41,3 @@ application:
 springdoc:
   swagger-ui:
     path: /api-docs
-

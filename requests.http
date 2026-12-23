@@ -7,7 +7,7 @@
 @postHash = oPUDILQuVFX
 @nickname = akorovai1234
 @password = password
-@token = eyJhbGciOiJIUzM4NCJ9.eyJuaWNrbmFtZSI6ImFrb3JvdmFpMTIzNCIsInVzZXJJZCI6IjIyMWYwZGViLWJjNDUtNDQyZC1iZjMyLTMzYTZkZWNkMzQ1NSIsInN1YiI6ImFrb3JvdmFpMTIzNCIsImlhdCI6MTcyNTU0MjU2MSwiZXhwIjoxNzI1NjI4OTYxLCJhdXRob3JpdGllcyI6WyJVU0VSIl19.xvpyl8ae09nleHCwReazGFgaONatJIOP8iRixOsooO9epH8BQ9Plq55ZDnHZRPIt
+@token = paste-the-token-from-the-login-response
 ### Register User
 POST {{baseUrl}}{{registerEndpoint}}
 Content-Type: application/json

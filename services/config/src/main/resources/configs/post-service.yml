@@ -2,21 +2,21 @@ server:
   port: 8020
 
 application:
-  security:
-    jwt:
-      secret-key: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
   config:
-    hash-generator-url: http://localhost:8030/api/posts
+    hash-generator-url: ${HASH_GENERATOR_URL:http://localhost:8030}/api/hash-post
 logging:
   level:
     software.amazon.awssdk: DEBUG
 spring:
+  threads:
+    virtual:
+      enabled: true
   redis:
-    host: localhost
-    port: 5555
+    host: ${REDIS_POSTS_HOST:localhost}
+    port: ${REDIS_POSTS_PORT:5555}
   kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
-      bootstrapServer: localhost:9092
       group-id: postGroup
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
@@ -38,7 +38,7 @@ io:
   reflectoring:
     aws:
       s3:
-        bucketName: pastebin-posts
+        bucketName: ${S3_BUCKET_NAME:pastebin-posts}
 
 springdoc:
   swagger-ui:
