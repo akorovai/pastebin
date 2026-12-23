@@ -7,7 +7,7 @@
 @postHash = oPUDILQuVFX
 @nickname = akorovai1234
 @password = password
-@token = REMOVED
+@token = paste-the-token-from-the-login-response
 ### Register User
 POST {{baseUrl}}{{registerEndpoint}}
 Content-Type: application/json

@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pastebin-config
+data:
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=50"
+  CONFIG_SERVER_URL: http://config-service:8888
+  EUREKA_URL: http://discovery-service:8761/eureka
+  EUREKA_PREFER_IP_ADDRESS: "true"
+  HASH_GENERATOR_URL: http://hash-generator-service:8030
+  POST_SERVICE_URL: http://post-service:8020
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_USER: pastebin
+  REDIS_USERS_HOST: redis-users
+  REDIS_USERS_PORT: "6379"
+  REDIS_HASH_HOST: redis-hash
+  REDIS_HASH_PORT: "6379"
+  REDIS_POSTS_HOST: redis-posts
+  REDIS_POSTS_PORT: "6379"
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  AWS_REGION: eu-central-1
+  S3_BUCKET_NAME: pastebin-posts

@@ -7,15 +7,16 @@ logging:
 application:
   security:
     jwt:
-      secret-key: REMOVED
+      secret-key: ${JWT_SECRET_KEY}
 
 spring:
   cloud:
     gateway:
       discovery:
         locator:
-          enabled: true
-          lower-case-service-id: true
+          # Only the explicit routes in GatewayConfig are exposed: the locator would
+          # also publish /post-service/** and bypass the JWT filter.
+          enabled: false
 
 springdoc:
   api-docs:

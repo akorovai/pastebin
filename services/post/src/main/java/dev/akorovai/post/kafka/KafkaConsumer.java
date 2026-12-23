@@ -19,10 +19,10 @@ public class KafkaConsumer {
 		log.info("Consumed hash: {}", hash);
 
 		postCacheService.deletePost(hash);
-		log.info("Deleted post form cache with hash: {}", hash);
+		log.info("Deleted post from cache with hash: {}", hash);
 
-		storageService.delete(hash);
-		log.info("Deleted post form database with hash: {}", hash);
+		storageService.delete(hash + ".txt");
+		log.info("Deleted post content from S3 with hash: {}", hash);
 
 	}
 }
